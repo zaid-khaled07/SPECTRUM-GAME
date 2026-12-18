@@ -1965,3 +1965,43 @@ kbd { padding: 2px 4px; border: 1px solid rgba(255, 255, 255, 0.13); border-radi
 .studio-header .session-name{min-width:0;max-width:34vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .studio-header .studio-header-actions{display:flex;justify-content:flex-end;min-width:0}
 @media(max-width:760px){.studio-header{grid-template-columns:minmax(0,1fr) auto;row-gap:5px}.studio-header .session-name{grid-column:1;grid-row:2;max-width:70vw}.studio-header .studio-header-actions{grid-column:2;grid-row:1 / span 2}}
+
+
+/* Reference-first challenge workspace */
+.challenge-reference[hidden]{display:none!important}
+.challenge-reference{position:absolute;top:92px;left:50%;z-index:8;display:flex;width:min(760px,calc(100% - 44px));height:178px;align-items:center;gap:18px;padding:12px 16px;transform:translateX(-50%);border:1px solid rgba(229,9,32,.3);border-radius:9px;background:#101010;box-shadow:0 12px 35px rgba(0,0,0,.3)}
+.challenge-reference-heading{display:flex;min-width:145px;flex-direction:column;gap:8px}
+.challenge-reference-heading span{color:var(--red);font-size:8px;font-weight:700;letter-spacing:.2em}
+.challenge-reference-heading strong{max-width:150px;color:rgba(255,255,255,.7);font-size:12px;line-height:1.55;font-weight:500}
+.challenge-reference-art{display:block;width:auto;height:100%;max-width:100%;min-width:0;flex:1;border-radius:6px;overflow:hidden;background:#fff}
+.challenge-active #drawing-canvas{inset:286px 0 112px!important;width:100%!important;height:calc(100% - 398px)!important}
+.challenge-active .stage-topline{top:12px}
+.challenge-active .canvas-toolbar{bottom:62px}
+.challenge-active .stage-footer{bottom:10px;pointer-events:auto}
+.challenge-active .stage-footer>div,.challenge-active .stage-footer>p{display:none}
+.challenge-active .stage-footer .challenge-submit{min-width:170px;height:42px;margin:0 auto}
+.challenge-active .challenge-panel{top:8px;width:calc(100% - 44px);min-height:66px;padding:9px 14px}
+.challenge-active .canvas-empty{display:none}
+@media(max-width:980px){
+ .challenge-reference{top:82px;height:150px;width:calc(100% - 28px);gap:10px;padding:9px}
+ .challenge-reference-heading{min-width:105px}
+ .challenge-reference-heading strong{font-size:10px}
+ .challenge-active #drawing-canvas{inset:244px 0 106px!important;height:calc(100% - 350px)!important}
+ .challenge-active .canvas-toolbar{bottom:58px}
+}
+@media(max-width:760px){
+ .challenge-reference{top:78px;height:132px}
+ .challenge-reference-heading{min-width:86px}
+ .challenge-reference-heading strong{font-size:9px}
+ .challenge-active #drawing-canvas{inset:222px 0 96px!important;height:calc(100% - 318px)!important}
+ .challenge-active .stage-footer{display:flex!important;bottom:8px}
+ .challenge-active .canvas-toolbar{bottom:52px!important}
+ .challenge-active .stage-footer .challenge-submit{min-width:132px;height:36px}
+}
+@media(max-width:520px){
+ .challenge-reference{width:calc(100% - 16px);height:118px;top:76px;gap:7px;padding:7px}
+ .challenge-reference-heading{min-width:72px}
+ .challenge-reference-heading strong{font-size:8px}
+ .challenge-active #drawing-canvas{inset:202px 0 90px!important;height:calc(100% - 292px)!important}
+ .challenge-active .challenge-panel{width:calc(100% - 16px)}
+}
