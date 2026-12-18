@@ -136,7 +136,7 @@
           <canvas id="drawing-canvas" aria-label="Air drawing canvas. Draw with your mouse, touch, pen, or tracked hand."></canvas>
 
           <section id="challenge-panel" class="challenge-panel" hidden aria-live="polite">
-            <div class="challenge-panel-copy"><span id="challenge-progress">CHALLENGE 1 / 10 · EASY</span><strong id="challenge-prompt">Apple</strong></div>
+            <div class="challenge-panel-copy"><span id="challenge-player-label">PLAYER · —</span><span id="challenge-progress">CHALLENGE 1 / 10 · EASY</span><strong id="challenge-prompt">Apple</strong></div>
             <div class="challenge-clock-wrap"><span>TIME LEFT</span><strong id="challenge-timer">01:00</strong></div>
             <button id="challenge-submit" class="challenge-submit" type="button">SUBMIT</button>
           </section>
@@ -217,6 +217,7 @@
             <div class="preview-label"><span class="live-dot"></span><span id="preview-state">PRIVATE PREVIEW</span></div>
           </div>
 
+          <div id="camera-setup-status" class="camera-setup-status" hidden><strong>CAMERA READY</strong><span>Your hand tracking is initialized.</span><button id="start-game-after-camera" class="camera-button start-game-button" type="button">START GAME</button></div>
           <button id="camera-toggle" class="camera-button" type="button"><svg><use href="#icon-camera"></use></svg><span>Enable camera</span></button>
           <p id="camera-error" class="camera-error" role="alert" hidden></p>
 
@@ -277,11 +278,19 @@
       <p class="dialog-intro">Enter your name, choose your difficulty, and complete ten randomized drawing prompts.</p>
       <label class="challenge-field" for="challenge-player-name">PLAYER NAME</label>
       <input id="challenge-player-name" class="challenge-input" maxlength="28" autocomplete="nickname" placeholder="Enter your name" required />
+      <button id="open-registration-leaderboard" class="registration-leaderboard-button" type="button">LEADERBOARD <span>VIEW TOP PLAYERS</span></button>
       <label class="challenge-field" for="challenge-difficulty">DIFFICULTY</label>
       <select id="challenge-difficulty" class="challenge-input"><option value="easy">Easy · 60 seconds per drawing</option><option value="medium">Medium · 120 seconds per drawing</option><option value="hard">Hard · 180 seconds per drawing</option></select>
       <div class="challenge-rules"><span>10 prompts</span><span>One attempt each</span><span>Up to 1,000 points</span></div>
       <button id="challenge-start" class="primary-button dialog-primary" type="button"><span>Start challenge</span><span class="button-icon"><svg><use href="#icon-arrow-right"></use></svg></span></button>
     </dialog>
+<dialog id="registration-leaderboard-dialog" class="app-dialog challenge-dialog leaderboard-dialog" aria-labelledby="registration-leaderboard-title">
+<button class="dialog-close" type="button" data-close-dialog aria-label="Close leaderboard"><svg><use href="#icon-close"></use></svg></button>
+<span class="section-kicker">SPECTRUM / RANKINGS</span><h2 id="registration-leaderboard-title">Leaderboard</h2>
+<label class="challenge-field" for="pregame-board-difficulty">DIFFICULTY BOARD</label>
+<select id="pregame-board-difficulty" class="challenge-input compact-input"><option value="easy">Easy leaderboard</option><option value="medium">Medium leaderboard</option><option value="hard">Hard leaderboard</option></select>
+<ol id="pregame-leaderboard-list" class="leaderboard-list"><li class="leaderboard-empty">No scores yet.</li></ol>
+<button id="return-registration" class="secondary-button registration-return" type="button">BACK TO REGISTRATION</button></dialog>
     <dialog id="challenge-result-dialog" class="app-dialog challenge-dialog result-dialog" aria-labelledby="challenge-result-title">
       <span class="section-kicker">SESSION COMPLETE</span><h2 id="challenge-result-title">Challenge complete.</h2>
       <div id="challenge-result-score" class="challenge-final-score">0 / 1000</div>
