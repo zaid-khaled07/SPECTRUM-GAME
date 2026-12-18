@@ -92,9 +92,9 @@ export class HandTracker {
       },
       runningMode: "VIDEO",
       numHands: 1,
-      minHandDetectionConfidence: 0.55,
-      minHandPresenceConfidence: 0.5,
-      minTrackingConfidence: 0.5,
+      minHandDetectionConfidence: 0.48,
+      minHandPresenceConfidence: 0.48,
+      minTrackingConfidence: 0.48,
     };
 
     try {
@@ -182,14 +182,15 @@ export class HandTracker {
 
   processNoHand(now) {
     if (!this.lostAt) this.lostAt = now;
+    // End the stroke on loss so reacquisition never draws an accidental bridge.
     this.hadHand = false;
+    this.drawing = false;
+    this.cursor = null;
+    this.pinch = 1;
     this.lastGesture = "";
     this.clearOverlay();
     this.onStatus(this.paused ? "paused" : "searching", this.paused ? "TRACKING PAUSED" : "SHOW YOUR HAND");
-    if (this.drawing || now - this.lostAt > 160) {
-      this.drawing = false;
-      this.onUpdate({ visible: false, drawing: false, paused: this.paused });
-    }
+    this.onUpdate({ visible: false, drawing: false, paused: this.paused, lostFor: now - this.lostAt });
   }
 
   processHand(landmarks) {
@@ -210,8 +211,12 @@ export class HandTracker {
       this.cursor = { x: targetX, y: targetY };
       this.pinch = rawPinch;
     } else {
-      const positionAlpha = 0.42 - this.smoothing * 0.32;
-      const pinchAlpha = 0.4 - this.smoothing * 0.2;
+      const delta = Math.hypot(targetX - this.cursor.x, targetY - this.cursor.y);
+      // Adaptive filtering damps landmark jitter but follows fast intentional movement.
+      const baseAlpha = 0.72 - this.smoothing * 0.28;
+      const movementBoost = clamp(delta * 5, 0, 0.24);
+      const positionAlpha = Math.min(0.96, baseAlpha + movementBoost);
+      const pinchAlpha = 0.58 - this.smoothing * 0.16;
       this.cursor.x += (targetX - this.cursor.x) * positionAlpha;
       this.cursor.y += (targetY - this.cursor.y) * positionAlpha;
       this.pinch += (rawPinch - this.pinch) * pinchAlpha;
