@@ -207,8 +207,9 @@ export class HandTracker {
     const rawPinch = distance(index, thumb) / handScale;
     const fingertipAverage = [8, 12, 16, 20].reduce((sum, tipIndex) => sum + distance(wrist, landmarks[tipIndex]) / handScale, 0) / 4;
     const openHand = fingertipAverage > 1.62;
-    const targetX = clamp(((1 - index.x) - 0.05) / 0.9);
-    const targetY = clamp((index.y - 0.08) / 0.76);
+    // Use the full normalized frame; avoid the previous artificial crop and drift.
+    const targetX = clamp(index.x);
+    const targetY = clamp(index.y);
 
     if (!this.cursor) {
       this.cursor = { x: targetX, y: targetY };
@@ -216,10 +217,11 @@ export class HandTracker {
     } else {
       const delta = Math.hypot(targetX - this.cursor.x, targetY - this.cursor.y);
       // Adaptive filtering damps landmark jitter but follows fast intentional movement.
-      const baseAlpha = 0.72 - this.smoothing * 0.28;
-      const movementBoost = clamp(delta * 5, 0, 0.24);
-      const positionAlpha = Math.min(0.96, baseAlpha + movementBoost);
-      const pinchAlpha = 0.58 - this.smoothing * 0.16;
+      const movement = delta < 0.0012 ? 0 : delta;
+      const baseAlpha = 0.78 - this.smoothing * 0.16;
+      const movementBoost = clamp(movement * 6, 0, 0.20);
+      const positionAlpha = Math.min(0.97, baseAlpha + movementBoost);
+      const pinchAlpha = 0.72;
       this.cursor.x += (targetX - this.cursor.x) * positionAlpha;
       this.cursor.y += (targetY - this.cursor.y) * positionAlpha;
       this.pinch += (rawPinch - this.pinch) * pinchAlpha;
