@@ -2010,3 +2010,29 @@ kbd { padding: 2px 4px; border: 1px solid rgba(255, 255, 255, 0.13); border-radi
 .challenge-reference-art use{pointer-events:none}
 .challenge-reference-art{border:1px solid rgba(0,0,0,.12)}
 @media(max-height:720px) and (min-width:761px){.challenge-reference{height:140px;top:84px}.challenge-active #drawing-canvas{inset:238px 0 108px!important;height:calc(100% - 346px)!important}}
+
+
+/* Competitive challenge: 68/32 canvas-to-camera layout, reference below preview. */
+.studio-layout:has(.challenge-active){grid-template-columns:minmax(0,68fr) minmax(300px,32fr);height:calc(100dvh - 76px);overflow:hidden}
+.studio-layout:has(.challenge-active)>.canvas-stage{grid-column:1;grid-row:1;min-width:0}
+.studio-layout:has(.challenge-active)>.leaderboard-panel{display:none}
+.studio-layout:has(.challenge-active)>#camera-panel{grid-column:2;grid-row:1;display:flex;flex-direction:column;gap:12px;min-width:0;height:100%;overflow:hidden;padding:16px;border-left:1px solid var(--line)}
+.studio-layout:has(.challenge-active)>#camera-backdrop{display:none!important}
+.studio-layout:has(.challenge-active) #camera-panel .panel-heading{margin:0;flex:0 0 auto}
+.studio-layout:has(.challenge-active) #camera-preview{flex:0 0 auto;width:100%;aspect-ratio:4/3;max-height:34%}
+.studio-layout:has(.challenge-active) #challenge-reference{position:relative;inset:auto;z-index:4;display:flex;flex:1 1 auto;flex-direction:column;width:100%;height:auto;min-height:0;gap:8px;margin:0;padding:10px;overflow:hidden;border:1px solid rgba(255,255,255,.14);border-radius:8px;background:#f8f8f8}
+.studio-layout:has(.challenge-active) .challenge-reference-heading{display:flex;flex-direction:column;gap:3px;min-width:0}
+.studio-layout:has(.challenge-active) .challenge-reference-heading span{color:#e50920;font:700 8px Consolas,monospace;letter-spacing:.16em}
+.studio-layout:has(.challenge-active) .challenge-reference-heading strong{color:#111;font-size:15px;line-height:1.2}
+.studio-layout:has(.challenge-active) .challenge-reference-art{display:block;flex:1 1 auto;width:100%;height:100%;min-height:0;border:0;background:#fff}
+.studio-layout:has(.challenge-active) #camera-setup-status,.studio-layout:has(.challenge-active) #camera-toggle,.studio-layout:has(.challenge-active) #camera-error,.studio-layout:has(.challenge-active) .gesture-card,.studio-layout:has(.challenge-active) .tracking-settings,.studio-layout:has(.challenge-active) .panel-privacy,.studio-layout:has(.challenge-active) #close-camera-mobile{display:none!important}
+.studio-layout:has(.challenge-active) #drawing-canvas{inset:0!important;width:100%;height:100%!important}
+.studio-layout:has(.challenge-active) .challenge-panel{position:absolute;top:14px;left:18px;right:18px;z-index:8;display:flex;align-items:center;justify-content:space-between;pointer-events:none}
+.studio-layout:has(.challenge-active) .challenge-panel-copy{display:flex;flex-direction:column;gap:4px}
+.studio-layout:has(.challenge-active) .challenge-panel-copy strong{font-size:20px}
+.studio-layout:has(.challenge-active) .canvas-toolbar,.studio-layout:has(.challenge-active) .stage-topline{display:none!important}
+.studio-layout:has(.challenge-active) .stage-footer{position:absolute;left:0;right:0;bottom:0;z-index:12;display:flex;justify-content:center;height:68px;padding:10px 16px;border-top:1px solid var(--line);background:rgba(5,5,5,.96)}
+.studio-layout:has(.challenge-active) .stage-footer>div,.studio-layout:has(.challenge-active) .stage-footer>p{display:none}
+.studio-layout:has(.challenge-active) .stage-footer .challenge-submit{display:inline-flex!important;align-items:center;justify-content:center;min-width:220px;height:46px;padding:0 28px;border:0;border-radius:4px;background:var(--red);color:#fff;font-size:12px;font-weight:700;letter-spacing:.12em}
+@media(max-width:900px){.studio-layout:has(.challenge-active){grid-template-columns:minmax(0,66fr) minmax(260px,34fr)}.studio-layout:has(.challenge-active)>#camera-panel{padding:10px}.studio-layout:has(.challenge-active) .challenge-reference-heading strong{font-size:12px}}
+@media(max-width:680px){.studio-layout:has(.challenge-active){grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 210px;height:calc(100dvh - 68px)}.studio-layout:has(.challenge-active)>.canvas-stage{grid-column:1;grid-row:1}.studio-layout:has(.challenge-active)>#camera-panel{grid-column:1;grid-row:2;display:grid;grid-template-columns:minmax(110px,34%) minmax(0,1fr);grid-template-rows:auto 1fr;gap:8px;padding:8px 10px;border-left:0;border-top:1px solid var(--line)}.studio-layout:has(.challenge-active) #camera-panel .panel-heading{grid-column:1/-1}.studio-layout:has(.challenge-active) #camera-preview{grid-column:1;grid-row:2;width:100%;max-height:none;height:100%;aspect-ratio:auto}.studio-layout:has(.challenge-active) #challenge-reference{grid-column:2;grid-row:2;padding:6px}.studio-layout:has(.challenge-active) .challenge-reference-heading strong{font-size:11px}.studio-layout:has(.challenge-active) .stage-footer{height:52px}.studio-layout:has(.challenge-active) .stage-footer .challenge-submit{min-width:170px;height:36px}}
