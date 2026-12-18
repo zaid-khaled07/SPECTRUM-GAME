@@ -238,6 +238,7 @@ try {
         // Exercise the countdown's automatic-submit path without waiting real time.
         await page.clock.install({ time: new Date() });
         await page.clock.fastForward((seconds + 1) * 1000);
+        await page.clock.fastForward(500);
         await page.waitForFunction(() => document.querySelector("#challenge-progress").textContent.includes("2 /") || document.querySelector("#challenge-result-dialog").open);
         await page.clock.uninstall();
       } else {
