@@ -219,6 +219,19 @@ try {
     await page.locator("#start-game-after-camera").click();
     await page.waitForFunction(() => !document.querySelector("#challenge-reference").hidden);
     assert.equal(await page.locator("#challenge-submit").isVisible(), true);
+    assert.equal(await page.locator("#challenge-reference").evaluate((element) => element.parentElement.id), "camera-panel");
+    const challengeGeometry = await page.evaluate(() => {
+      const canvas = document.querySelector("#drawing-canvas").getBoundingClientRect();
+      const submit = document.querySelector("#challenge-submit").getBoundingClientRect();
+      const camera = document.querySelector("#camera-preview").getBoundingClientRect();
+      const reference = document.querySelector("#challenge-reference").getBoundingClientRect();
+      return { canvas: { x: canvas.x, y: canvas.y, width: canvas.width, height: canvas.height },
+        submit: { y: submit.y, height: submit.height }, camera: { x: camera.x, y: camera.y, width: camera.width },
+        reference: { x: reference.x, y: reference.y, width: reference.width, height: reference.height } };
+    });
+    assert.ok(challengeGeometry.canvas.width > challengeGeometry.camera.width * 1.5, "Drawing canvas must be the dominant left section.");
+    assert.ok(challengeGeometry.submit.y >= challengeGeometry.canvas.y + challengeGeometry.canvas.height - 2, "Submit must sit below, not over, the canvas.");
+    assert.ok(challengeGeometry.reference.y > challengeGeometry.camera.y, "Reference image must sit below the live camera.");
 
     const seenReferences = new Set();
     for (let index = 0; index < count; index += 1) {
