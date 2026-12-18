@@ -190,8 +190,73 @@ try {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
   await page.screenshot({ path: resolve(artifacts, "studio-laptop.png"), fullPage: true });
 
+  // Validate the bundled reference artwork and play every challenge in all levels.
+  const referenceResponse = await page.request.get(`${url}/references/challenge-art.svg`);
+  assert.equal(referenceResponse.status(), 200);
+  const referenceSvg = await referenceResponse.text();
+  const referenceIds = [...referenceSvg.matchAll(/<symbol id="([^"]+)"/g)].map((match) => match[1]);
+  assert.equal(referenceIds.length, 25);
+  assert.equal(new Set(referenceIds).size, 25);
+
+  const challengeLevels = [
+    { level: "easy", count: 10, seconds: 60 },
+    { level: "medium", count: 10, seconds: 120 },
+    { level: "hard", count: 5, seconds: 180 },
+  ];
+  for (const { level, count, seconds } of challengeLevels) {
+    await page.locator("#home-button").click();
+    await page.waitForFunction(() => document.body.dataset.view === "welcome");
+    await page.getByRole("button", { name: "Start Drawing" }).click();
+    await page.locator("#challenge-player-name").fill(`Test ${level}`);
+    await page.locator("#challenge-difficulty").selectOption(level);
+    assert.equal(await page.locator("#challenge-rules-count").textContent(), `${count} challenges`);
+    assert.equal(await page.locator("#challenge-rules-time").textContent(), `${seconds / 60} min each`);
+    await page.locator("#challenge-start").click();
+    await page.waitForFunction(() => document.body.dataset.view === "studio");
+    await page.waitForFunction(() => !document.querySelector("#camera-setup-status").hidden, null, { timeout: 60000 });
+    await page.locator("#start-game-after-camera").click();
+    await page.waitForFunction(() => !document.querySelector("#challenge-reference").hidden);
+    assert.equal(await page.locator("#challenge-submit").isVisible(), true);
+
+    const seenReferences = new Set();
+    for (let index = 0; index < count; index += 1) {
+      const reference = await page.locator("#challenge-reference-use").getAttribute("href");
+      const artId = reference.split("#").at(-1);
+      assert.ok(referenceIds.includes(artId), `Unknown reference illustration: ${artId}`);
+      assert.equal(seenReferences.has(artId), false, `Repeated challenge reference: ${artId}`);
+      seenReferences.add(artId);
+      assert.equal(await page.locator("#challenge-reference").isVisible(), true);
+      const renderedBox = await page.locator("#challenge-reference-art use").evaluate((element) => element.getBBox());
+      assert.ok(renderedBox.width > 0 && renderedBox.height > 0, `Reference failed to render: ${artId}`);
+
+      if (index === 0) {
+        // Exercise the countdown's automatic-submit path without waiting real time.
+        await page.clock.install({ time: new Date() });
+        await page.clock.fastForward((seconds + 1) * 1000);
+        await page.waitForFunction(() => document.querySelector("#challenge-progress").textContent.includes("2 /") || document.querySelector("#challenge-result-dialog").open);
+        await page.clock.uninstall();
+      } else {
+        const box = await page.locator("#drawing-canvas").boundingBox();
+        await page.mouse.move(box.x + box.width * 0.24, box.y + box.height * 0.32);
+        await page.mouse.down();
+        await page.mouse.move(box.x + box.width * 0.62, box.y + box.height * 0.68, { steps: 16 });
+        await page.mouse.up();
+        await page.locator("#challenge-submit").click();
+        if (index < count - 1) {
+          await page.waitForFunction((previous) => document.querySelector("#challenge-progress").textContent !== previous, await page.locator("#challenge-progress").textContent());
+        }
+      }
+    }
+    assert.equal(seenReferences.size, count);
+    await page.waitForFunction(() => document.querySelector("#challenge-result-dialog").open);
+    assert.equal(await page.locator("#challenge-result-score").textContent(), `${(count - 1) * 100} / ${count * 100}`);
+    assert.equal(await page.locator("#challenge-result-detail").textContent(), `${level[0].toUpperCase() + level.slice(1)} level · ${count} drawings completed`);
+    await page.locator("#challenge-result-close").click();
+    await page.waitForFunction(() => document.body.dataset.view === "welcome");
+  }
+
   assert.deepEqual(errors, [], `Browser errors: ${errors.join("\n")}`);
-  console.log("PASS: branding, transitions, drawing, tools, undo/redo, eraser, clear, PNG export, webcam startup, pause, gestures, and responsive layouts.");
+  console.log("PASS: original studio flows, all 25 reference illustrations, randomized non-repeating challenge progression, per-level timers, manual/automatic submission, final scoring, and responsive layouts.");
   console.log(`Screenshots: ${artifacts}`);
 } catch (error) {
   if (page) await page.screenshot({ path: resolve(artifacts, "failure.png"), fullPage: true }).catch(() => {});
