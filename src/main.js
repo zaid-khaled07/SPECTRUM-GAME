@@ -432,6 +432,7 @@ function updateChallengeDisplay() {
   challengeReference.hidden=!activeChallenge;
   challengeTimer.textContent=formatTime(level.seconds); challengeTimer.classList.remove("timer-warning");
   stage.classList.toggle("challenge-active",activeChallenge); challengePanel.hidden=!activeChallenge;
+  requestAnimationFrame(() => drawing.resize());
   challengeSubmit.disabled=false; challengeSubmit.hidden=!activeChallenge; sessionStatus.textContent=`Challenge ${challenge.index+1} / ${challenge.prompts.length}`;
 }
 async function ensureChallengeReferenceAssets() {
