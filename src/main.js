@@ -20,6 +20,9 @@ const clearDialog = byId("clear-dialog");
 const registrationDialog = byId("challenge-registration-dialog");
 const resultDialog = byId("challenge-result-dialog");
 const challengePanel = byId("challenge-panel");
+const challengeReference = byId("challenge-reference");
+const challengeReferenceArt = byId("challenge-reference-art");
+const challengeReferenceUse = byId("challenge-reference-use");
 const challengeNameInput = byId("challenge-player-name");
 const challengeProgress = byId("challenge-progress");
 const challengePrompt = byId("challenge-prompt");
@@ -51,9 +54,25 @@ let airDrawing = false;
 let toastTimer = null;
 const CHALLENGE_STORAGE_KEY = "spectrum-air-drawing-challenge-v1";
 const CHALLENGE_LEVELS = {
-  easy: { label: "Easy", seconds: 60, prompts: ["Apple", "House", "Sun", "Tree", "Fish", "Cup", "Star", "Flower", "Book", "Ball"] },
-  medium: { label: "Medium", seconds: 120, prompts: ["Bicycle", "Guitar", "Rocket", "Owl", "Castle", "Camera", "Sailboat", "Robot", "Cactus", "Teapot"] },
-  hard: { label: "Hard", seconds: 180, prompts: ["Steampunk airship", "Ancient observatory", "Dragon guarding a bridge", "Underwater research station", "Futuristic city skyline", "Mechanical butterfly", "Suspended railway station", "Lighthouse in a storm", "Clockwork submarine", "Floating botanical garden"] },
+  easy: { label: "Easy", seconds: 60, prompts: [
+    { label: "Circle", art: "circle" }, { label: "Square", art: "square" },
+    { label: "Triangle", art: "triangle" }, { label: "Rectangle", art: "rectangle" },
+    { label: "Star", art: "star" }, { label: "Heart", art: "heart" },
+    { label: "Crescent Moon", art: "crescent-moon" }, { label: "Smiley Face", art: "smiley-face" },
+    { label: "Diamond", art: "diamond" }, { label: "Simple Flower", art: "simple-flower" },
+  ] },
+  medium: { label: "Medium", seconds: 120, prompts: [
+    { label: "Butterfly", art: "butterfly" }, { label: "House", art: "house" },
+    { label: "Cat Face", art: "cat-face" }, { label: "Ice Cream Cone", art: "ice-cream-cone" },
+    { label: "Mushroom", art: "mushroom" }, { label: "Fish", art: "fish" },
+    { label: "Simple Tree", art: "simple-tree" }, { label: "Coffee Cup", art: "coffee-cup" },
+    { label: "Rocket", art: "rocket" }, { label: "Hot Air Balloon", art: "hot-air-balloon" },
+  ] },
+  hard: { label: "Hard", seconds: 180, prompts: [
+    { label: "Human Face (Simple Outline)", art: "human-face" }, { label: "Bicycle", art: "bicycle" },
+    { label: "Detailed Rose", art: "detailed-rose" }, { label: "Lighthouse", art: "lighthouse" },
+    { label: "Cartoon Dragon", art: "cartoon-dragon" },
+  ] },
 };
 const challenge = { player: "", difficulty: "easy", prompts: [], index: 0, score: 0, completed: false, running: false, deadline: 0, timerId: null, submitted: false };
 let activeChallenge = false;
@@ -127,17 +146,16 @@ const tracker = new HandTracker(byId("webcam"), byId("tracking-overlay"), handle
 function handleTrackingUpdate(data) {
   if (document.body.dataset.view !== "studio") return;
 
-  if (data.visible) {
-    const rect = stage.getBoundingClientRect();
-    moveCursor(data.x * rect.width, data.y * rect.height, true);
-  } else {
-    cursor.classList.remove("visible");
-  }
+  const stageRect = stage.getBoundingClientRect();
+  const canvasRect = canvas.getBoundingClientRect();
+  const stageX = data.x * canvasRect.width + (canvasRect.left - stageRect.left);
+  const stageY = data.y * canvasRect.height + (canvasRect.top - stageRect.top);
+  if (data.visible) moveCursor(stageX, stageY, true);
+  else cursor.classList.remove("visible");
 
-  if (data.drawing) {
-    const rect = stage.getBoundingClientRect();
-    const x = data.x * rect.width;
-    const y = data.y * rect.height;
+  if (data.drawing && data.visible) {
+    const x = stageX - (canvasRect.left - stageRect.left);
+    const y = stageY - (canvasRect.top - stageRect.top);
     if (!airDrawing) {
       finishPointerStroke();
       drawing.beginStroke(x, y);
@@ -403,8 +421,12 @@ function startChallengeClock() {
 function updateChallengeDisplay() {
   const level=CHALLENGE_LEVELS[challenge.difficulty];
   byId("challenge-player-label").textContent=`PLAYER · ${challenge.player.toUpperCase()}`;
-  challengeProgress.textContent=`CHALLENGE ${challenge.index+1} / 10 · ${level.label.toUpperCase()}`;
-  challengePrompt.textContent=challenge.prompts[challenge.index];
+  challengeProgress.textContent=`CHALLENGE ${challenge.index+1} / ${challenge.prompts.length} · ${level.label.toUpperCase()}`;
+  const currentPrompt=challenge.prompts[challenge.index];
+  challengePrompt.textContent=currentPrompt.label;
+  challengeReferenceUse.setAttribute("href", `${import.meta.env.BASE_URL}references/challenge-art.svg#${currentPrompt.art}`);
+  challengeReferenceArt.setAttribute("aria-label", `${currentPrompt.label} drawing reference`);
+  challengeReference.hidden=!activeChallenge;
   challengeTimer.textContent=formatTime(level.seconds); challengeTimer.classList.remove("timer-warning");
   stage.classList.toggle("challenge-active",activeChallenge); challengePanel.hidden=!activeChallenge;
   challengeSubmit.disabled=false; challengeSubmit.hidden=!activeChallenge; sessionStatus.textContent=`Challenge ${challenge.index+1} / 10`;
@@ -416,7 +438,7 @@ async function beginChallengeSession() {
  challenge.difficulty=byId("challenge-difficulty").value;challenge.prompts=shuffle(CHALLENGE_LEVELS[challenge.difficulty].prompts);
  challenge.index=0;challenge.score=0;challenge.completed=false;challenge.submitted=false;activeChallenge=false;challengeSetupPending=true;
  pauseChallengeClock();drawing.clear();closeDialog(registrationDialog);closeDialog(pregameLeaderboardDialog);
- challengePanel.hidden=true;cameraSetupStatus.hidden=true;cameraError.hidden=true;cameraPanel.classList.add("setup-mode");
+ challengePanel.hidden=true;challengeReference.hidden=true;cameraSetupStatus.hidden=true;cameraError.hidden=true;cameraPanel.classList.add("setup-mode");
  renderLeaderboard(challenge.difficulty);switchScreen("studio");
  if(window.innerWidth<=980)openCameraPanel();
  setTimeout(()=>{if(challengeSetupPending)initializeCameraForSetup();},1150);
@@ -442,19 +464,19 @@ function submitChallenge(automatic=false) {
   showToast(automatic?"Time is up. Drawing submitted.":"Drawing submitted.");
   setTimeout(()=>{
     drawing.clear();
-    if(challenge.index<9){challenge.index+=1;challenge.submitted=false;updateChallengeDisplay();startChallengeClock();}
+    if(challenge.index<challenge.prompts.length-1){challenge.index+=1;challenge.submitted=false;updateChallengeDisplay();startChallengeClock();}
     else completeChallengeSession();
   },450);
 }
 function completeChallengeSession() {
-  pauseChallengeClock(); challenge.completed=true; challenge.running=false; challengePanel.hidden=true; challengeSubmit.hidden=true;
+  pauseChallengeClock(); challenge.completed=true; challenge.running=false; challengePanel.hidden=true; challengeReference.hidden=true; challengeSubmit.hidden=true;
   const boards=readLeaderboards();
   boards[challenge.difficulty].push({name:challenge.player,score:challenge.score,createdAt:Date.now()});
   boards[challenge.difficulty].sort((a,b)=>b.score-a.score||a.createdAt-b.createdAt);
   writeLeaderboards(boards); renderLeaderboard(challenge.difficulty);
   byId("challenge-result-title").textContent=`Challenge complete, ${challenge.player}.`;
-  byId("challenge-result-score").textContent=`${challenge.score} / 1000`;
-  byId("challenge-result-detail").textContent=`${CHALLENGE_LEVELS[challenge.difficulty].label} level · 10 drawings completed`;
+  byId("challenge-result-score").textContent=`${challenge.score} / ${challenge.prompts.length * 100}`;
+  byId("challenge-result-detail").textContent=`${CHALLENGE_LEVELS[challenge.difficulty].label} level · ${challenge.prompts.length} drawings completed`;
   openDialog(resultDialog);
 }
 function resetSelectedLeaderboard() {
@@ -475,7 +497,7 @@ challengeSubmit.addEventListener("click", () => submitChallenge(false));
 leaderboardDifficulty.addEventListener("change", () => renderLeaderboard(leaderboardDifficulty.value));
 byId("reset-leaderboard").addEventListener("click", resetSelectedLeaderboard);
 byId("challenge-result-close").addEventListener("click", () => {
-  closeDialog(resultDialog); activeChallenge=false; challengePanel.hidden=true; challengeSubmit.hidden=true; stage.classList.remove("challenge-active");
+  closeDialog(resultDialog); activeChallenge=false; challengePanel.hidden=true; challengeReference.hidden=true; challengeSubmit.hidden=true; stage.classList.remove("challenge-active");
   switchScreen("welcome");
 });
 
