@@ -181,16 +181,19 @@ export class HandTracker {
   };
 
   processNoHand(now) {
+    const justLost = this.hadHand || this.drawing || !this.lostAt;
     if (!this.lostAt) this.lostAt = now;
-    // End the stroke on loss so reacquisition never draws an accidental bridge.
+    // End the stroke once on loss; reacquisition starts cleanly without a bridge.
     this.hadHand = false;
     this.drawing = false;
     this.cursor = null;
     this.pinch = 1;
     this.lastGesture = "";
-    this.clearOverlay();
-    this.onStatus(this.paused ? "paused" : "searching", this.paused ? "TRACKING PAUSED" : "SHOW YOUR HAND");
-    this.onUpdate({ visible: false, drawing: false, paused: this.paused, lostFor: now - this.lostAt });
+    if (justLost) {
+      this.clearOverlay();
+      this.onStatus(this.paused ? "paused" : "searching", this.paused ? "TRACKING PAUSED" : "SHOW YOUR HAND");
+      this.onUpdate({ visible: false, drawing: false, paused: this.paused, lostFor: now - this.lostAt });
+    }
   }
 
   processHand(landmarks) {
