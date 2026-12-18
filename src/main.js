@@ -56,6 +56,7 @@ let toastTimer = null;
 const CHALLENGE_STORAGE_KEY = "spectrum-air-drawing-challenge-v1";
 const CHALLENGE_REFERENCE_URL = `${import.meta.env.BASE_URL}references/challenge-art.svg`;
 let referenceAssetPromise = null;
+let referenceSvgSource = "";
 const CHALLENGE_LEVELS = {
   easy: { label: "Easy", seconds: 60, prompts: [
     { label: "Circle", art: "circle" }, { label: "Square", art: "square" },
@@ -148,28 +149,23 @@ const tracker = new HandTracker(byId("webcam"), byId("tracking-overlay"), handle
 
 function handleTrackingUpdate(data) {
   if (document.body.dataset.view !== "studio") return;
-
-  const stageRect = stage.getBoundingClientRect();
   const canvasRect = canvas.getBoundingClientRect();
-  const stageX = data.x * canvasRect.width + (canvasRect.left - stageRect.left);
-  const stageY = data.y * canvasRect.height + (canvasRect.top - stageRect.top);
+  if (!canvasRect.width || !canvasRect.height) return;
+  // The preview is mirrored with CSS; invert X once, then map to canvas CSS pixels.
+  const x = Math.min(canvasRect.width, Math.max(0, (1 - data.x) * canvasRect.width));
+  const y = Math.min(canvasRect.height, Math.max(0, data.y * canvasRect.height));
+  const stageRect = stage.getBoundingClientRect();
+  const stageX = canvasRect.left - stageRect.left + x;
+  const stageY = canvasRect.top - stageRect.top + y;
   if (data.visible) moveCursor(stageX, stageY, true);
   else cursor.classList.remove("visible");
-
   if (data.drawing && data.visible) {
-    const x = stageX - (canvasRect.left - stageRect.left);
-    const y = stageY - (canvasRect.top - stageRect.top);
     if (!airDrawing) {
       finishPointerStroke();
       drawing.beginStroke(x, y);
       airDrawing = true;
-    } else {
-      drawing.moveStroke(x, y);
-    }
-  } else {
-    finishAirStroke();
-  }
-
+    } else drawing.moveStroke(x, y);
+  } else finishAirStroke();
   cursor.classList.toggle("drawing", data.drawing);
   updateInputMode();
 }
@@ -429,6 +425,7 @@ function updateChallengeDisplay() {
   challengePrompt.textContent=currentPrompt.label;
   challengeReferenceUse.setAttribute("href", `${import.meta.env.BASE_URL}references/challenge-art.svg#${currentPrompt.art}`);
   challengeReferenceArt.setAttribute("aria-label", `${currentPrompt.label} drawing reference`);
+  byId("challenge-reference-title").textContent = currentPrompt.label;
   challengeReference.hidden=!activeChallenge;
   challengeTimer.textContent=formatTime(level.seconds); challengeTimer.classList.remove("timer-warning");
   stage.classList.toggle("challenge-active",activeChallenge); challengePanel.hidden=!activeChallenge;
@@ -446,9 +443,10 @@ async function ensureChallengeReferenceAssets() {
         const required = Object.values(CHALLENGE_LEVELS).flatMap((level) => level.prompts.map((prompt) => prompt.art));
         const missing = required.filter((id) => !documentSvg.querySelector(`symbol#${id}`));
         if (missing.length) throw new Error(`Missing reference illustrations: ${missing.join(", ")}`);
-        return true;
+        referenceSvgSource = source;
+        return source;
       })
-      .catch((error) => { referenceAssetPromise = null; throw error; });
+      .catch((error) => { referenceAssetPromise = null; referenceSvgSource = ""; throw error; });
   }
   return referenceAssetPromise;
 }
@@ -485,7 +483,9 @@ async function initializeCameraForSetup(){
 function startPreparedChallenge(){
  if(!challengeSetupPending||!tracker.isEnabled){cameraError.textContent="The camera must be initialized before the game can start. Please retry.";cameraError.hidden=false;cameraSetupStatus.hidden=true;cameraToggle.hidden=false;return;}
  challengeSetupPending=false;activeChallenge=true;cameraSetupStatus.hidden=true;cameraToggle.hidden=false;cameraToggle.querySelector("span").textContent="Disable camera";
- cameraPanel.classList.remove("setup-mode");challengePanel.hidden=false;updateChallengeDisplay();startChallengeClock();
+ cameraPanel.classList.remove("setup-mode");
+ cameraPanel.insertBefore(challengeReference, cameraSetupStatus);
+ challengePanel.hidden=false;updateChallengeDisplay();startChallengeClock();
  showToast(`Good luck, ${challenge.player}. Your challenge begins now.`);
 }
 
