@@ -463,7 +463,7 @@ function updateRegistrationSummary() {
 }
 
 async function beginChallengeSession() {
- const player=challengeNameInput.value.trim().replace(/\\s+/g," ");
+ const player=challengeNameInput.value.trim().replace(/\s+/g," ");
  if(!player){challengeNameInput.setCustomValidity("Enter your name to join the challenge.");challengeNameInput.reportValidity();return;}
  try { await ensureChallengeReferenceAssets(); }
  catch (error) { showToast(error.message || "Reference images are unavailable. Please try again."); return; }
