@@ -407,7 +407,7 @@ function updateChallengeDisplay() {
   challengePrompt.textContent=challenge.prompts[challenge.index];
   challengeTimer.textContent=formatTime(level.seconds); challengeTimer.classList.remove("timer-warning");
   stage.classList.toggle("challenge-active",activeChallenge); challengePanel.hidden=!activeChallenge;
-  challengeSubmit.disabled=false; sessionStatus.textContent=`Challenge ${challenge.index+1} / 10`;
+  challengeSubmit.disabled=false; challengeSubmit.hidden=!activeChallenge; sessionStatus.textContent=`Challenge ${challenge.index+1} / 10`;
 }
 async function beginChallengeSession() {
  const player=challengeNameInput.value.trim().replace(/\\s+/g," ");
@@ -447,7 +447,7 @@ function submitChallenge(automatic=false) {
   },450);
 }
 function completeChallengeSession() {
-  pauseChallengeClock(); challenge.completed=true; challenge.running=false; challengePanel.hidden=true;
+  pauseChallengeClock(); challenge.completed=true; challenge.running=false; challengePanel.hidden=true; challengeSubmit.hidden=true;
   const boards=readLeaderboards();
   boards[challenge.difficulty].push({name:challenge.player,score:challenge.score,createdAt:Date.now()});
   boards[challenge.difficulty].sort((a,b)=>b.score-a.score||a.createdAt-b.createdAt);
@@ -475,7 +475,7 @@ challengeSubmit.addEventListener("click", () => submitChallenge(false));
 leaderboardDifficulty.addEventListener("change", () => renderLeaderboard(leaderboardDifficulty.value));
 byId("reset-leaderboard").addEventListener("click", resetSelectedLeaderboard);
 byId("challenge-result-close").addEventListener("click", () => {
-  closeDialog(resultDialog); activeChallenge=false; challengePanel.hidden=true; stage.classList.remove("challenge-active");
+  closeDialog(resultDialog); activeChallenge=false; challengePanel.hidden=true; challengeSubmit.hidden=true; stage.classList.remove("challenge-active");
   switchScreen("welcome");
 });
 
