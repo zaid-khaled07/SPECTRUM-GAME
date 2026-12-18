@@ -24,6 +24,7 @@ const challengeReference = byId("challenge-reference");
 const challengeReferenceArt = byId("challenge-reference-art");
 const challengeReferenceUse = byId("challenge-reference-use");
 const challengeNameInput = byId("challenge-player-name");
+const challengeDifficultyInput = byId("challenge-difficulty");
 const challengeProgress = byId("challenge-progress");
 const challengePrompt = byId("challenge-prompt");
 const challengeTimer = byId("challenge-timer");
@@ -53,6 +54,8 @@ let activePointerId = null;
 let airDrawing = false;
 let toastTimer = null;
 const CHALLENGE_STORAGE_KEY = "spectrum-air-drawing-challenge-v1";
+const CHALLENGE_REFERENCE_URL = `${import.meta.env.BASE_URL}references/challenge-art.svg`;
+let referenceAssetPromise = null;
 const CHALLENGE_LEVELS = {
   easy: { label: "Easy", seconds: 60, prompts: [
     { label: "Circle", art: "circle" }, { label: "Square", art: "square" },
@@ -94,7 +97,7 @@ function updateWorkspace() {
   byId("undo-button").disabled = !drawing.canUndo;
   byId("redo-button").disabled = !drawing.canRedo;
   byId("clear-button").disabled = empty;
-  sessionStatus.textContent = activeChallenge ? `Challenge ${challenge.index + 1} / 10` : empty ? "Canvas ready" : "Artwork in progress";
+  sessionStatus.textContent = activeChallenge ? `Challenge ${challenge.index + 1} / ${challenge.prompts.length}` : empty ? "Canvas ready" : "Artwork in progress";
   if (!tracker?.isEnabled) inputMode.textContent = "Mouse & touch ready";
 }
 
@@ -429,11 +432,40 @@ function updateChallengeDisplay() {
   challengeReference.hidden=!activeChallenge;
   challengeTimer.textContent=formatTime(level.seconds); challengeTimer.classList.remove("timer-warning");
   stage.classList.toggle("challenge-active",activeChallenge); challengePanel.hidden=!activeChallenge;
-  challengeSubmit.disabled=false; challengeSubmit.hidden=!activeChallenge; sessionStatus.textContent=`Challenge ${challenge.index+1} / 10`;
+  challengeSubmit.disabled=false; challengeSubmit.hidden=!activeChallenge; sessionStatus.textContent=`Challenge ${challenge.index+1} / ${challenge.prompts.length}`;
 }
+async function ensureChallengeReferenceAssets() {
+  if (!referenceAssetPromise) {
+    referenceAssetPromise = fetch(CHALLENGE_REFERENCE_URL)
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Reference artwork could not be downloaded.");
+        const source = await response.text();
+        const documentSvg = new DOMParser().parseFromString(source, "image/svg+xml");
+        if (documentSvg.querySelector("parsererror")) throw new Error("Reference artwork is not valid SVG.");
+        const required = Object.values(CHALLENGE_LEVELS).flatMap((level) => level.prompts.map((prompt) => prompt.art));
+        const missing = required.filter((id) => !documentSvg.getElementById(id));
+        if (missing.length) throw new Error(`Missing reference illustrations: ${missing.join(", ")}`);
+        return true;
+      })
+      .catch((error) => { referenceAssetPromise = null; throw error; });
+  }
+  return referenceAssetPromise;
+}
+
+function updateRegistrationSummary() {
+  const level = CHALLENGE_LEVELS[challengeDifficultyInput.value];
+  const count = level.prompts.length;
+  byId("challenge-registration-description").textContent = `Enter your name, choose your difficulty, and reproduce ${count} reference drawings using your hand.`;
+  byId("challenge-rules-count").textContent = `${count} challenges`;
+  byId("challenge-rules-time").textContent = `${level.seconds / 60} min each`;
+  byId("challenge-rules-score").textContent = `Up to ${count * 100} points`;
+}
+
 async function beginChallengeSession() {
  const player=challengeNameInput.value.trim().replace(/\\s+/g," ");
  if(!player){challengeNameInput.setCustomValidity("Enter your name to join the challenge.");challengeNameInput.reportValidity();return;}
+ try { await ensureChallengeReferenceAssets(); }
+ catch (error) { showToast(error.message || "Reference images are unavailable. Please try again."); return; }
  challengeNameInput.setCustomValidity("");challenge.player=player.slice(0,28);
  challenge.difficulty=byId("challenge-difficulty").value;challenge.prompts=shuffle(CHALLENGE_LEVELS[challenge.difficulty].prompts);
  challenge.index=0;challenge.score=0;challenge.completed=false;challenge.submitted=false;activeChallenge=false;challengeSetupPending=true;
@@ -492,6 +524,8 @@ pregameBoardDifficulty.addEventListener("change",()=>renderLeaderboard(pregameBo
 byId("return-registration").addEventListener("click",()=>closeDialog(pregameLeaderboardDialog));
 startGameAfterCamera.addEventListener("click",startPreparedChallenge);
 challengeStart.addEventListener("click", beginChallengeSession);
+challengeDifficultyInput.addEventListener("change", updateRegistrationSummary);
+updateRegistrationSummary();
 challengeNameInput.addEventListener("input", () => challengeNameInput.setCustomValidity(""));
 challengeSubmit.addEventListener("click", () => submitChallenge(false));
 leaderboardDifficulty.addEventListener("change", () => renderLeaderboard(leaderboardDifficulty.value));
