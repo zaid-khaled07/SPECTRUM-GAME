@@ -28,6 +28,12 @@ const challengeSubmit = byId("challenge-submit");
 const challengeStart = byId("challenge-start");
 const leaderboardList = byId("leaderboard-list");
 const leaderboardDifficulty = byId("leaderboard-difficulty");
+const pregameBoardDifficulty = byId("pregame-board-difficulty");
+const pregameLeaderboardList = byId("pregame-leaderboard-list");
+const pregameLeaderboardDialog = byId("registration-leaderboard-dialog");
+const cameraSetupStatus = byId("camera-setup-status");
+const startGameAfterCamera = byId("start-game-after-camera");
+let challengeSetupPending = false;
 const sizeInput = byId("brush-size");
 const sizeOutput = byId("brush-size-value");
 const sizePreview = byId("size-preview");
@@ -297,6 +303,7 @@ async function toggleCamera() {
   if (tracker.isEnabled) {
     finishAirStroke();
     tracker.stop();
+    if(challengeSetupPending){cameraSetupStatus.hidden=true;cameraToggle.hidden=false;}
     syncCameraUI();
     showToast("Camera turned off.");
     return;
@@ -365,21 +372,16 @@ function readLeaderboards() {
 }
 function writeLeaderboards(data) { localStorage.setItem(CHALLENGE_STORAGE_KEY, JSON.stringify(data)); }
 function renderLeaderboard(level = selectedLeaderboard) {
-  selectedLeaderboard = level;
-  leaderboardDifficulty.value = level;
-  const entries = readLeaderboards()[level].slice().sort((a,b) => b.score-a.score || a.createdAt-b.createdAt);
-  leaderboardList.replaceChildren();
-  if (!entries.length) {
-    const li = document.createElement("li"); li.className = "leaderboard-empty";
-    li.textContent = "No scores yet. Be the first to claim the top spot."; leaderboardList.append(li); return;
-  }
-  entries.slice(0,20).forEach((entry,index) => {
-    const li=document.createElement("li"); li.className="leaderboard-entry";
-    const rank=document.createElement("span"); rank.className="leaderboard-rank"; rank.textContent=String(index+1).padStart(2,"0");
-    const name=document.createElement("strong"); name.className="leaderboard-player"; name.textContent=entry.name;
-    const score=document.createElement("span"); score.className="leaderboard-score"; score.textContent=`${entry.score} pts`;
-    li.append(rank,name,score); leaderboardList.append(li);
-  });
+ selectedLeaderboard=level;
+ if(leaderboardDifficulty) leaderboardDifficulty.value=level;
+ if(pregameBoardDifficulty) pregameBoardDifficulty.value=level;
+ const entries=readLeaderboards()[level].slice().sort((a,b)=>b.score-a.score||a.createdAt-b.createdAt);
+ const renderInto=list=>{
+  if(!list)return; list.replaceChildren();
+  if(!entries.length){const li=document.createElement("li");li.className="leaderboard-empty";li.textContent="No scores yet. Be the first to claim the top spot.";list.append(li);return;}
+  entries.slice(0,20).forEach((entry,index)=>{const li=document.createElement("li");li.className="leaderboard-entry";const rank=document.createElement("span");rank.className="leaderboard-rank";rank.textContent=String(index+1).padStart(2,"0");const name=document.createElement("strong");name.className="leaderboard-player";name.textContent=entry.name;const score=document.createElement("span");score.className="leaderboard-score";score.textContent=`${entry.score} pts`;li.append(rank,name,score);list.append(li);});
+ };
+ renderInto(leaderboardList);renderInto(pregameLeaderboardList);
 }
 function shuffle(items) {
   const a=[...items]; for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a;
@@ -405,17 +407,31 @@ function updateChallengeDisplay() {
   stage.classList.toggle("challenge-active",activeChallenge); challengePanel.hidden=!activeChallenge;
   challengeSubmit.disabled=false; sessionStatus.textContent=`Challenge ${challenge.index+1} / 10`;
 }
-function beginChallengeSession() {
-  const player=challengeNameInput.value.trim().replace(/\\s+/g," ");
-  if(!player){challengeNameInput.setCustomValidity("Enter your name to join the challenge.");challengeNameInput.reportValidity();return;}
-  challengeNameInput.setCustomValidity(""); challenge.player=player.slice(0,28);
-  challenge.difficulty=byId("challenge-difficulty").value;
-  challenge.prompts=shuffle(CHALLENGE_LEVELS[challenge.difficulty].prompts);
-  challenge.index=0; challenge.score=0; challenge.completed=false; challenge.submitted=false; activeChallenge=true;
-  drawing.clear(); closeDialog(registrationDialog); challengePanel.hidden=false; renderLeaderboard(challenge.difficulty);
-  updateChallengeDisplay(); switchScreen("studio"); startChallengeClock();
-  showToast(`Good luck, ${challenge.player}. Your challenge begins now.`);
+async function beginChallengeSession() {
+ const player=challengeNameInput.value.trim().replace(/\\s+/g," ");
+ if(!player){challengeNameInput.setCustomValidity("Enter your name to join the challenge.");challengeNameInput.reportValidity();return;}
+ challengeNameInput.setCustomValidity("");challenge.player=player.slice(0,28);
+ challenge.difficulty=byId("challenge-difficulty").value;challenge.prompts=shuffle(CHALLENGE_LEVELS[challenge.difficulty].prompts);
+ challenge.index=0;challenge.score=0;challenge.completed=false;challenge.submitted=false;activeChallenge=false;challengeSetupPending=true;
+ pauseChallengeClock();drawing.clear();closeDialog(registrationDialog);closeDialog(pregameLeaderboardDialog);
+ challengePanel.hidden=true;cameraSetupStatus.hidden=true;cameraError.hidden=true;cameraPanel.classList.add("setup-mode");
+ renderLeaderboard(challenge.difficulty);switchScreen("studio");
+ if(window.innerWidth<=980)openCameraPanel();
+ setTimeout(()=>{if(challengeSetupPending)initializeCameraForSetup();},1150);
 }
+async function initializeCameraForSetup(){
+ cameraToggle.disabled=true;cameraToggle.classList.add("loading");cameraToggle.querySelector("span").textContent="Initializing camera…";cameraError.hidden=true;
+ try{if(!tracker.isEnabled)await tracker.start();syncCameraUI();cameraSetupStatus.hidden=false;cameraToggle.hidden=true;startGameAfterCamera.disabled=false;showToast("Camera ready. Review your preview, then start the game.");}
+ catch(error){cameraSetupStatus.hidden=true;cameraToggle.hidden=false;cameraError.textContent=`${cameraErrorMessage(error)} Use “Retry camera” to try again before starting.`;cameraError.hidden=false;cameraToggle.querySelector("span").textContent="Retry camera";}
+ finally{cameraToggle.disabled=false;cameraToggle.classList.remove("loading");}
+}
+function startPreparedChallenge(){
+ if(!challengeSetupPending||!tracker.isEnabled){cameraError.textContent="The camera must be initialized before the game can start. Please retry.";cameraError.hidden=false;cameraSetupStatus.hidden=true;cameraToggle.hidden=false;return;}
+ challengeSetupPending=false;activeChallenge=true;cameraSetupStatus.hidden=true;cameraToggle.hidden=false;cameraToggle.querySelector("span").textContent="Disable camera";
+ cameraPanel.classList.remove("setup-mode");challengePanel.hidden=false;updateChallengeDisplay();startChallengeClock();
+ showToast(`Good luck, ${challenge.player}. Your challenge begins now.`);
+}
+
 function submitChallenge(automatic=false) {
   if(!activeChallenge||challenge.submitted||challenge.completed)return;
   challenge.submitted=true; pauseChallengeClock(); finishPointerStroke(); finishAirStroke(); drawing.finishStroke();
@@ -446,7 +462,11 @@ function resetSelectedLeaderboard() {
   showToast(`${CHALLENGE_LEVELS[level].label} leaderboard reset.`);
 }
 
-byId("start-drawing").addEventListener("click", () => openDialog(registrationDialog));
+byId("start-drawing").addEventListener("click",()=>openDialog(registrationDialog));
+byId("open-registration-leaderboard").addEventListener("click",()=>{renderLeaderboard(pregameBoardDifficulty.value||"easy");openDialog(pregameLeaderboardDialog);});
+pregameBoardDifficulty.addEventListener("change",()=>renderLeaderboard(pregameBoardDifficulty.value));
+byId("return-registration").addEventListener("click",()=>closeDialog(pregameLeaderboardDialog));
+startGameAfterCamera.addEventListener("click",startPreparedChallenge);
 challengeStart.addEventListener("click", beginChallengeSession);
 challengeNameInput.addEventListener("input", () => challengeNameInput.setCustomValidity(""));
 challengeSubmit.addEventListener("click", () => submitChallenge(false));
@@ -458,7 +478,7 @@ byId("challenge-result-close").addEventListener("click", () => {
 });
 
 byId("home-button").addEventListener("click", () => {
-  if(activeChallenge){pauseChallengeClock();activeChallenge=false;challengePanel.hidden=true;stage.classList.remove("challenge-active");}
+  if(activeChallenge||challengeSetupPending){pauseChallengeClock();activeChallenge=false;challengeSetupPending=false;challengePanel.hidden=true;cameraSetupStatus.hidden=true;cameraToggle.hidden=false;cameraPanel.classList.remove("setup-mode");stage.classList.remove("challenge-active");if(tracker.isEnabled){tracker.stop();syncCameraUI();}}
   finishPointerStroke();
   finishAirStroke();
   if (tracker.isEnabled) {
