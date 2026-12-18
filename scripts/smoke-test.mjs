@@ -204,7 +204,9 @@ try {
     { level: "hard", count: 5, seconds: 180 },
   ];
   for (const { level, count, seconds } of challengeLevels) {
-    await page.locator("#home-button").click();
+    if (await page.locator("body").getAttribute("data-view") === "studio") {
+      await page.locator("#home-button").click();
+    }
     await page.waitForFunction(() => document.body.dataset.view === "welcome");
     await page.getByRole("button", { name: "Start Drawing" }).click();
     await page.locator("#challenge-player-name").fill(`Test ${level}`);
@@ -226,8 +228,11 @@ try {
       assert.equal(seenReferences.has(artId), false, `Repeated challenge reference: ${artId}`);
       seenReferences.add(artId);
       assert.equal(await page.locator("#challenge-reference").isVisible(), true);
-      const renderedBox = await page.locator("#challenge-reference-art use").evaluate((element) => element.getBBox());
-      assert.ok(renderedBox.width > 0 && renderedBox.height > 0, `Reference failed to render: ${artId}`);
+      await page.waitForFunction(() => {
+        const element = document.querySelector("#challenge-reference-art use");
+        const box = element?.getBBox();
+        return box && box.width > 0 && box.height > 0;
+      }, null, { timeout: 10000 });
 
       if (index === 0) {
         // Exercise the countdown's automatic-submit path without waiting real time.
