@@ -494,7 +494,7 @@ async function calculateDrawingAccuracy(prompt) {
   const doc = new DOMParser().parseFromString(referenceSvgSource, "image/svg+xml");
   const symbol = doc.querySelector(`symbol#${prompt.art}`);
   if (!symbol) throw new Error(`Missing reference illustration: ${prompt.art}`);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 640 440"><defs>${symbol.outerHTML}</defs><use href="#${prompt.art}" xlink:href="#${prompt.art}"/></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="640" height="440" viewBox="0 0 640 440"><defs>${symbol.outerHTML}</defs><use href="#${prompt.art}" xlink:href="#${prompt.art}"/></svg>`;
   const objectUrl = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
   const referenceImage = new Image();
   try { referenceImage.src = objectUrl; await referenceImage.decode(); }
@@ -519,7 +519,7 @@ async function calculateDrawingAccuracy(prompt) {
   const refMask = new Uint8Array(width * height), playerMask = new Uint8Array(width * height);
   for (let i = 0; i < refMask.length; i++) {
     const p = i * 4;
-    refMask[i] = refPixels[p] < 210 || refPixels[p + 1] < 210 || refPixels[p + 2] < 210 ? 1 : 0;
+    refMask[i] = refPixels[p] < 100 && refPixels[p + 1] < 100 && refPixels[p + 2] < 100 ? 1 : 0;
     playerMask[i] = playerPixels[p + 3] > 24 ? 1 : 0;
   }
   const expand = (mask) => {
