@@ -316,7 +316,8 @@ async function toggleCamera() {
   try {
     await tracker.start();
     syncCameraUI();
-    showToast("Hand tracking enabled. Pinch your thumb and index finger to draw.");
+    if (challengeSetupPending) { cameraSetupStatus.hidden = false; cameraToggle.hidden = true; }
+    showToast(challengeSetupPending ? "Camera ready. Review your preview, then start the game." : "Hand tracking enabled. Pinch your thumb and index finger to draw.");
   } catch (error) {
     cameraError.textContent = cameraErrorMessage(error);
     cameraError.hidden = false;
@@ -401,6 +402,7 @@ function startChallengeClock() {
 }
 function updateChallengeDisplay() {
   const level=CHALLENGE_LEVELS[challenge.difficulty];
+  byId("challenge-player-label").textContent=`PLAYER · ${challenge.player.toUpperCase()}`;
   challengeProgress.textContent=`CHALLENGE ${challenge.index+1} / 10 · ${level.label.toUpperCase()}`;
   challengePrompt.textContent=challenge.prompts[challenge.index];
   challengeTimer.textContent=formatTime(level.seconds); challengeTimer.classList.remove("timer-warning");
