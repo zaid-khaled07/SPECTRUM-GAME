@@ -2005,3 +2005,8 @@ kbd { padding: 2px 4px; border: 1px solid rgba(255, 255, 255, 0.13); border-radi
  .challenge-active #drawing-canvas{inset:202px 0 90px!important;height:calc(100% - 292px)!important}
  .challenge-active .challenge-panel{width:calc(100% - 16px)}
 }
+
+/* Challenge reference image remains visible as the primary task cue. */
+.challenge-reference-art use{pointer-events:none}
+.challenge-reference-art{border:1px solid rgba(0,0,0,.12)}
+@media(max-height:720px) and (min-width:761px){.challenge-reference{height:140px;top:84px}.challenge-active #drawing-canvas{inset:238px 0 108px!important;height:calc(100% - 346px)!important}}
