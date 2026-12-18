@@ -279,13 +279,13 @@
       <button class="dialog-close" type="button" data-close-dialog aria-label="Close challenge registration"><svg><use href="#icon-close"></use></svg></button>
       <span class="section-kicker">SPECTRUM DRAWING CHALLENGE</span>
       <h2 id="challenge-registration-title">Ready to compete?</h2>
-      <p class="dialog-intro">Enter your name, choose your difficulty, and complete ten randomized drawing prompts.</p>
+      <p id="challenge-registration-description" class="dialog-intro">Enter your name, choose your difficulty, and reproduce the reference drawings using your hand.</p>
       <label class="challenge-field" for="challenge-player-name">PLAYER NAME</label>
       <input id="challenge-player-name" class="challenge-input" maxlength="28" autocomplete="nickname" placeholder="Enter your name" required />
       <button id="open-registration-leaderboard" class="registration-leaderboard-button" type="button">LEADERBOARD <span>VIEW TOP PLAYERS</span></button>
       <label class="challenge-field" for="challenge-difficulty">DIFFICULTY</label>
       <select id="challenge-difficulty" class="challenge-input"><option value="easy">Easy · 60 seconds per drawing</option><option value="medium">Medium · 120 seconds per drawing</option><option value="hard">Hard · 180 seconds per drawing</option></select>
-      <div class="challenge-rules"><span>10 prompts</span><span>One attempt each</span><span>Up to 1,000 points</span></div>
+      <div class="challenge-rules"><span id="challenge-rules-count">10 challenges</span><span id="challenge-rules-time">1 min each</span><span id="challenge-rules-score">Up to 1,000 points</span></div>
       <button id="challenge-start" class="primary-button dialog-primary" type="button"><span>Start challenge</span><span class="button-icon"><svg><use href="#icon-arrow-right"></use></svg></span></button>
     </dialog>
 <dialog id="registration-leaderboard-dialog" class="app-dialog challenge-dialog leaderboard-dialog" aria-labelledby="registration-leaderboard-title">
