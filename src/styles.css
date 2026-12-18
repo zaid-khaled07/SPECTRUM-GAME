@@ -1949,3 +1949,19 @@ kbd { padding: 2px 4px; border: 1px solid rgba(255, 255, 255, 0.13); border-radi
  .canvas-toolbar{bottom:12px!important}
  .stage-footer{display:none}
 }
+
+
+/* Challenge submit sits below the canvas, never over the drawing surface. */
+.stage-footer{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.challenge-submit[hidden]{display:none!important}
+.stage-footer .challenge-submit{position:static;flex:0 0 auto;min-width:142px;height:38px;margin-left:auto}
+.challenge-active .stage-footer .challenge-submit{display:inline-flex;align-items:center;justify-content:center}
+.challenge-active .stage-footer{padding-right:4px}
+@media(max-width:760px){.stage-footer{gap:8px}.stage-footer>p{display:none}.stage-footer .challenge-submit{min-width:116px;height:34px;font-size:8px}}
+@media(max-width:520px){.stage-footer .challenge-submit{min-width:104px;padding:0 10px}}
+/* Reserve distinct header columns so branding and session labels cannot collide. */
+.studio-header{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:clamp(12px,2vw,28px)}
+.studio-header>.brand{min-width:0;max-width:100%}
+.studio-header .session-name{min-width:0;max-width:34vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.studio-header .studio-header-actions{display:flex;justify-content:flex-end;min-width:0}
+@media(max-width:760px){.studio-header{grid-template-columns:minmax(0,1fr) auto;row-gap:5px}.studio-header .session-name{grid-column:1;grid-row:2;max-width:70vw}.studio-header .studio-header-actions{grid-column:2;grid-row:1 / span 2}}
