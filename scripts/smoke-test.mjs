@@ -242,11 +242,8 @@ try {
         await page.waitForFunction(() => document.querySelector("#challenge-progress").textContent.includes("2 /") || document.querySelector("#challenge-result-dialog").open);
         await page.clock.uninstall();
       } else {
-        const box = await page.locator("#drawing-canvas").boundingBox();
-        await page.mouse.move(box.x + box.width * 0.24, box.y + box.height * 0.32);
-        await page.mouse.down();
-        await page.mouse.move(box.x + box.width * 0.62, box.y + box.height * 0.68, { steps: 16 });
-        await page.mouse.up();
+        // The competitive round intentionally ignores pointer drawing; with a
+        // fake webcam (no real hand landmarks), submit an empty round.
         await page.locator("#challenge-submit").click();
         if (index < count - 1) {
           await page.waitForFunction((previous) => document.querySelector("#challenge-progress").textContent !== previous, await page.locator("#challenge-progress").textContent());
@@ -255,7 +252,7 @@ try {
     }
     assert.equal(seenReferences.size, count);
     await page.waitForFunction(() => document.querySelector("#challenge-result-dialog").open);
-    assert.equal(await page.locator("#challenge-result-score").textContent(), `${(count - 1) * 100} / ${count * 100}`);
+    assert.equal(await page.locator("#challenge-result-score").textContent(), `0 / ${count * 100}`);
     assert.equal(await page.locator("#challenge-result-detail").textContent(), `${level[0].toUpperCase() + level.slice(1)} level · ${count} drawings completed`);
     await page.locator("#challenge-result-close").click();
     await page.waitForFunction(() => document.body.dataset.view === "welcome");
