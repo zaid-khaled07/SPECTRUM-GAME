@@ -444,7 +444,7 @@ async function ensureChallengeReferenceAssets() {
         const documentSvg = new DOMParser().parseFromString(source, "image/svg+xml");
         if (documentSvg.querySelector("parsererror")) throw new Error("Reference artwork is not valid SVG.");
         const required = Object.values(CHALLENGE_LEVELS).flatMap((level) => level.prompts.map((prompt) => prompt.art));
-        const missing = required.filter((id) => !documentSvg.getElementById(id));
+        const missing = required.filter((id) => !documentSvg.querySelector(`symbol#${id}`));
         if (missing.length) throw new Error(`Missing reference illustrations: ${missing.join(", ")}`);
         return true;
       })
