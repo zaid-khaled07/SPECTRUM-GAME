@@ -166,6 +166,7 @@ function handleTrackingUpdate(data) {
     visibleHeight = sourceAspect / previewAspect;
     cropTop = (1 - visibleHeight) / 2;
   }
+  const handInPreview = data.x >= cropLeft && data.x <= cropLeft + visibleWidth && data.y >= cropTop && data.y <= cropTop + visibleHeight;
   const previewX = Math.min(1, Math.max(0, (data.x - cropLeft) / visibleWidth));
   const previewY = Math.min(1, Math.max(0, (data.y - cropTop) / visibleHeight));
   const x = (1 - previewX) * canvasRect.width;
@@ -173,9 +174,9 @@ function handleTrackingUpdate(data) {
   const stageRect = stage.getBoundingClientRect();
   const stageX = canvasRect.left - stageRect.left + x;
   const stageY = canvasRect.top - stageRect.top + y;
-  if (data.visible) moveCursor(stageX, stageY, true);
+  if (data.visible && handInPreview) moveCursor(stageX, stageY, true);
   else cursor.classList.remove("visible");
-  if (data.drawing && data.visible) {
+  if (data.drawing && data.visible && handInPreview) {
     if (!airDrawing) {
       finishPointerStroke();
       drawing.beginStroke(x, y);
