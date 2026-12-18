@@ -590,6 +590,9 @@ canvas.addEventListener("pointerenter", (event) => {
 });
 
 canvas.addEventListener("pointerdown", (event) => {
+  // Competitive challenge rounds are camera-hand-only; pointer drawing remains
+  // available in the regular studio outside an active challenge.
+  if (activeChallenge) return;
   if (activePointerId !== null || (event.pointerType === "mouse" && event.button !== 0)) return;
   event.preventDefault();
   finishAirStroke();
