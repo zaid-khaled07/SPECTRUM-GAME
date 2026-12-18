@@ -617,4 +617,5 @@ updateBrushSize();
 updateSmoothing();
 updateCursorSize();
 updateWorkspace();
+renderLeaderboard("easy");
 canvas.tabIndex = 0;
