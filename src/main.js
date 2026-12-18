@@ -17,6 +17,17 @@ const cameraBadge = byId("camera-status-badge");
 const previewState = byId("preview-state");
 const helpDialog = byId("help-dialog");
 const clearDialog = byId("clear-dialog");
+const registrationDialog = byId("challenge-registration-dialog");
+const resultDialog = byId("challenge-result-dialog");
+const challengePanel = byId("challenge-panel");
+const challengeNameInput = byId("challenge-player-name");
+const challengeProgress = byId("challenge-progress");
+const challengePrompt = byId("challenge-prompt");
+const challengeTimer = byId("challenge-timer");
+const challengeSubmit = byId("challenge-submit");
+const challengeStart = byId("challenge-start");
+const leaderboardList = byId("leaderboard-list");
+const leaderboardDifficulty = byId("leaderboard-difficulty");
 const sizeInput = byId("brush-size");
 const sizeOutput = byId("brush-size-value");
 const sizePreview = byId("size-preview");
@@ -32,6 +43,15 @@ let transitioning = false;
 let activePointerId = null;
 let airDrawing = false;
 let toastTimer = null;
+const CHALLENGE_STORAGE_KEY = "spectrum-air-drawing-challenge-v1";
+const CHALLENGE_LEVELS = {
+  easy: { label: "Easy", seconds: 60, prompts: ["Apple", "House", "Sun", "Tree", "Fish", "Cup", "Star", "Flower", "Book", "Ball"] },
+  medium: { label: "Medium", seconds: 120, prompts: ["Bicycle", "Guitar", "Rocket", "Owl", "Castle", "Camera", "Sailboat", "Robot", "Cactus", "Teapot"] },
+  hard: { label: "Hard", seconds: 180, prompts: ["Steampunk airship", "Ancient observatory", "Dragon guarding a bridge", "Underwater research station", "Futuristic city skyline", "Mechanical butterfly", "Suspended railway station", "Lighthouse in a storm", "Clockwork submarine", "Floating botanical garden"] },
+};
+const challenge = { player: "", difficulty: "easy", prompts: [], index: 0, score: 0, completed: false, running: false, deadline: 0, timerId: null, submitted: false };
+let activeChallenge = false;
+let selectedLeaderboard = "easy";
 
 const drawing = new DrawingCanvas(canvas, updateWorkspace);
 
@@ -49,7 +69,7 @@ function updateWorkspace() {
   byId("undo-button").disabled = !drawing.canUndo;
   byId("redo-button").disabled = !drawing.canRedo;
   byId("clear-button").disabled = empty;
-  sessionStatus.textContent = empty ? "Canvas ready" : "Artwork in progress";
+  sessionStatus.textContent = activeChallenge ? `Challenge ${challenge.index + 1} / 10` : empty ? "Canvas ready" : "Artwork in progress";
   if (!tracker?.isEnabled) inputMode.textContent = "Mouse & touch ready";
 }
 
@@ -336,8 +356,109 @@ function closeDialog(dialog) {
   if (dialog.open) dialog.close();
 }
 
-byId("start-drawing").addEventListener("click", () => switchScreen("studio"));
+
+function readLeaderboards() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(CHALLENGE_STORAGE_KEY) || "{}");
+    return { easy: Array.isArray(parsed.easy) ? parsed.easy : [], medium: Array.isArray(parsed.medium) ? parsed.medium : [], hard: Array.isArray(parsed.hard) ? parsed.hard : [] };
+  } catch { return { easy: [], medium: [], hard: [] }; }
+}
+function writeLeaderboards(data) { localStorage.setItem(CHALLENGE_STORAGE_KEY, JSON.stringify(data)); }
+function renderLeaderboard(level = selectedLeaderboard) {
+  selectedLeaderboard = level;
+  leaderboardDifficulty.value = level;
+  const entries = readLeaderboards()[level].slice().sort((a,b) => b.score-a.score || a.createdAt-b.createdAt);
+  leaderboardList.replaceChildren();
+  if (!entries.length) {
+    const li = document.createElement("li"); li.className = "leaderboard-empty";
+    li.textContent = "No scores yet. Be the first to claim the top spot."; leaderboardList.append(li); return;
+  }
+  entries.slice(0,20).forEach((entry,index) => {
+    const li=document.createElement("li"); li.className="leaderboard-entry";
+    const rank=document.createElement("span"); rank.className="leaderboard-rank"; rank.textContent=String(index+1).padStart(2,"0");
+    const name=document.createElement("strong"); name.className="leaderboard-player"; name.textContent=entry.name;
+    const score=document.createElement("span"); score.className="leaderboard-score"; score.textContent=`${entry.score} pts`;
+    li.append(rank,name,score); leaderboardList.append(li);
+  });
+}
+function shuffle(items) {
+  const a=[...items]; for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a;
+}
+function formatTime(seconds) { const v=Math.max(0,Math.ceil(seconds)); return `${String(Math.floor(v/60)).padStart(2,"0")}:${String(v%60).padStart(2,"0")}`; }
+function pauseChallengeClock() { if(!challenge.running)return; challenge.running=false; clearInterval(challenge.timerId); challenge.timerId=null; }
+function updateChallengeClock() {
+  if(!challenge.running||challenge.submitted)return;
+  const remaining=Math.max(0,(challenge.deadline-Date.now())/1000);
+  challengeTimer.textContent=formatTime(remaining);
+  challengeTimer.classList.toggle("timer-warning",remaining<=10);
+  if(remaining<=0) submitChallenge(true);
+}
+function startChallengeClock() {
+  pauseChallengeClock(); challenge.deadline=Date.now()+CHALLENGE_LEVELS[challenge.difficulty].seconds*1000;
+  challenge.running=true; updateChallengeClock(); challenge.timerId=setInterval(updateChallengeClock,200);
+}
+function updateChallengeDisplay() {
+  const level=CHALLENGE_LEVELS[challenge.difficulty];
+  challengeProgress.textContent=`CHALLENGE ${challenge.index+1} / 10 · ${level.label.toUpperCase()}`;
+  challengePrompt.textContent=challenge.prompts[challenge.index];
+  challengeTimer.textContent=formatTime(level.seconds); challengeTimer.classList.remove("timer-warning");
+  stage.classList.toggle("challenge-active",activeChallenge); challengePanel.hidden=!activeChallenge;
+  challengeSubmit.disabled=false; sessionStatus.textContent=`Challenge ${challenge.index+1} / 10`;
+}
+function beginChallengeSession() {
+  const player=challengeNameInput.value.trim().replace(/\\s+/g," ");
+  if(!player){challengeNameInput.setCustomValidity("Enter your name to join the challenge.");challengeNameInput.reportValidity();return;}
+  challengeNameInput.setCustomValidity(""); challenge.player=player.slice(0,28);
+  challenge.difficulty=byId("challenge-difficulty").value;
+  challenge.prompts=shuffle(CHALLENGE_LEVELS[challenge.difficulty].prompts);
+  challenge.index=0; challenge.score=0; challenge.completed=false; challenge.submitted=false; activeChallenge=true;
+  drawing.clear(); closeDialog(registrationDialog); challengePanel.hidden=false; renderLeaderboard(challenge.difficulty);
+  updateChallengeDisplay(); switchScreen("studio"); startChallengeClock();
+  showToast(`Good luck, ${challenge.player}. Your challenge begins now.`);
+}
+function submitChallenge(automatic=false) {
+  if(!activeChallenge||challenge.submitted||challenge.completed)return;
+  challenge.submitted=true; pauseChallengeClock(); finishPointerStroke(); finishAirStroke(); drawing.finishStroke();
+  challenge.score += drawing.isEmpty ? 0 : 100;
+  challengeSubmit.disabled=true;
+  showToast(automatic?"Time is up. Drawing submitted.":"Drawing submitted.");
+  setTimeout(()=>{
+    drawing.clear();
+    if(challenge.index<9){challenge.index+=1;challenge.submitted=false;updateChallengeDisplay();startChallengeClock();}
+    else completeChallengeSession();
+  },450);
+}
+function completeChallengeSession() {
+  pauseChallengeClock(); challenge.completed=true; challenge.running=false; challengePanel.hidden=true;
+  const boards=readLeaderboards();
+  boards[challenge.difficulty].push({name:challenge.player,score:challenge.score,createdAt:Date.now()});
+  boards[challenge.difficulty].sort((a,b)=>b.score-a.score||a.createdAt-b.createdAt);
+  writeLeaderboards(boards); renderLeaderboard(challenge.difficulty);
+  byId("challenge-result-title").textContent=`Challenge complete, ${challenge.player}.`;
+  byId("challenge-result-score").textContent=`${challenge.score} / 1000`;
+  byId("challenge-result-detail").textContent=`${CHALLENGE_LEVELS[challenge.difficulty].label} level · 10 drawings completed`;
+  openDialog(resultDialog);
+}
+function resetSelectedLeaderboard() {
+  const level=leaderboardDifficulty.value;
+  if(!confirm(`Reset the ${CHALLENGE_LEVELS[level].label} leaderboard? This permanently removes all names and scores for this level only.`))return;
+  const boards=readLeaderboards(); boards[level]=[]; writeLeaderboards(boards); renderLeaderboard(level);
+  showToast(`${CHALLENGE_LEVELS[level].label} leaderboard reset.`);
+}
+
+byId("start-drawing").addEventListener("click", () => openDialog(registrationDialog));
+challengeStart.addEventListener("click", beginChallengeSession);
+challengeNameInput.addEventListener("input", () => challengeNameInput.setCustomValidity(""));
+challengeSubmit.addEventListener("click", () => submitChallenge(false));
+leaderboardDifficulty.addEventListener("change", () => renderLeaderboard(leaderboardDifficulty.value));
+byId("reset-leaderboard").addEventListener("click", resetSelectedLeaderboard);
+byId("challenge-result-close").addEventListener("click", () => {
+  closeDialog(resultDialog); activeChallenge=false; challengePanel.hidden=true; stage.classList.remove("challenge-active");
+  switchScreen("welcome");
+});
+
 byId("home-button").addEventListener("click", () => {
+  if(activeChallenge){pauseChallengeClock();activeChallenge=false;challengePanel.hidden=true;stage.classList.remove("challenge-active");}
   finishPointerStroke();
   finishAirStroke();
   if (tracker.isEnabled) {
@@ -490,7 +611,7 @@ document.addEventListener("visibilitychange", () => {
     tracker.setSuspended(false);
   }
 });
-window.addEventListener("beforeunload", () => tracker.destroy());
+window.addEventListener("beforeunload", () => { pauseChallengeClock(); tracker.destroy(); });
 
 updateBrushSize();
 updateSmoothing();
