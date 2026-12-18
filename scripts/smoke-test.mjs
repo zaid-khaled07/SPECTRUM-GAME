@@ -244,6 +244,12 @@ try {
       } else {
         // The competitive round intentionally ignores pointer drawing; with a
         // fake webcam (no real hand landmarks), submit an empty round.
+        const box = await page.locator("#drawing-canvas").boundingBox();
+        await page.mouse.move(box.x + box.width * 0.24, box.y + box.height * 0.32);
+        await page.mouse.down();
+        await page.mouse.move(box.x + box.width * 0.62, box.y + box.height * 0.68, { steps: 8 });
+        await page.mouse.up();
+        assert.equal(await page.locator("#canvas-stage").evaluate((element) => element.classList.contains("has-drawing")), false);
         await page.locator("#challenge-submit").click();
         if (index < count - 1) {
           await page.waitForFunction((previous) => document.querySelector("#challenge-progress").textContent !== previous, await page.locator("#challenge-progress").textContent());
