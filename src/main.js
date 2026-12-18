@@ -151,9 +151,25 @@ function handleTrackingUpdate(data) {
   if (document.body.dataset.view !== "studio") return;
   const canvasRect = canvas.getBoundingClientRect();
   if (!canvasRect.width || !canvasRect.height) return;
-  // The preview is mirrored with CSS; invert X once, then map to canvas CSS pixels.
-  const x = Math.min(canvasRect.width, Math.max(0, (1 - data.x) * canvasRect.width));
-  const y = Math.min(canvasRect.height, Math.max(0, data.y * canvasRect.height));
+  // Match MediaPipe's source coordinates to the exact object-fit:cover crop
+  // currently visible in the camera preview, then mirror X once like the video.
+  const previewRect = cameraPreview.getBoundingClientRect();
+  const sourceWidth = tracker.video.videoWidth || 4;
+  const sourceHeight = tracker.video.videoHeight || 3;
+  const sourceAspect = sourceWidth / sourceHeight;
+  const previewAspect = previewRect.width && previewRect.height ? previewRect.width / previewRect.height : sourceAspect;
+  let cropLeft = 0, cropTop = 0, visibleWidth = 1, visibleHeight = 1;
+  if (sourceAspect > previewAspect) {
+    visibleWidth = previewAspect / sourceAspect;
+    cropLeft = (1 - visibleWidth) / 2;
+  } else if (sourceAspect < previewAspect) {
+    visibleHeight = sourceAspect / previewAspect;
+    cropTop = (1 - visibleHeight) / 2;
+  }
+  const previewX = Math.min(1, Math.max(0, (data.x - cropLeft) / visibleWidth));
+  const previewY = Math.min(1, Math.max(0, (data.y - cropTop) / visibleHeight));
+  const x = (1 - previewX) * canvasRect.width;
+  const y = previewY * canvasRect.height;
   const stageRect = stage.getBoundingClientRect();
   const stageX = canvasRect.left - stageRect.left + x;
   const stageY = canvasRect.top - stageRect.top + y;
