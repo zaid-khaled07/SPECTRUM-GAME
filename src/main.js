@@ -467,7 +467,7 @@ async function beginChallengeSession() {
  catch (error) { showToast(error.message || "Reference images are unavailable. Please try again."); return; }
  challengeNameInput.setCustomValidity("");challenge.player=player.slice(0,28);
  challenge.difficulty=byId("challenge-difficulty").value;challenge.prompts=shuffle(CHALLENGE_LEVELS[challenge.difficulty].prompts);
- challenge.index=0;challenge.score=0;challenge.completed=false;challenge.submitted=false;activeChallenge=false;challengeSetupPending=true;
+ challenge.index=0;challenge.score=0;challenge.roundScores=[];challenge.completed=false;challenge.submitted=false;activeChallenge=false;challengeSetupPending=true;
  pauseChallengeClock();drawing.clear();closeDialog(registrationDialog);closeDialog(pregameLeaderboardDialog);
  challengePanel.hidden=true;challengeReference.hidden=true;cameraSetupStatus.hidden=true;cameraError.hidden=true;cameraPanel.classList.add("setup-mode");
  renderLeaderboard(challenge.difficulty);switchScreen("studio");
@@ -489,22 +489,97 @@ function startPreparedChallenge(){
  showToast(`Good luck, ${challenge.player}. Your challenge begins now.`);
 }
 
-function submitChallenge(automatic=false) {
-  if(!activeChallenge||challenge.submitted||challenge.completed)return;
-  challenge.submitted=true; pauseChallengeClock(); finishPointerStroke(); finishAirStroke(); drawing.finishStroke();
-  challenge.score += drawing.isEmpty ? 0 : 100;
-  challengeSubmit.disabled=true;
-  showToast(automatic?"Time is up. Drawing submitted.":"Drawing submitted.");
-  setTimeout(()=>{
+async function calculateDrawingAccuracy(prompt) {
+  if (drawing.isEmpty) return 0;
+  const doc = new DOMParser().parseFromString(referenceSvgSource, "image/svg+xml");
+  const symbol = doc.querySelector(`symbol#${prompt.art}`);
+  if (!symbol) throw new Error(`Missing reference illustration: ${prompt.art}`);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 640 440"><defs>${symbol.outerHTML}</defs><use href="#${prompt.art}" xlink:href="#${prompt.art}"/></svg>`;
+  const objectUrl = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+  const referenceImage = new Image();
+  try { referenceImage.src = objectUrl; await referenceImage.decode(); }
+  catch (error) { URL.revokeObjectURL(objectUrl); throw error; }
+  const width = 160, height = 110;
+  const referenceCanvas = document.createElement("canvas");
+  const playerCanvas = document.createElement("canvas");
+  referenceCanvas.width = playerCanvas.width = width;
+  referenceCanvas.height = playerCanvas.height = height;
+  const referenceContext = referenceCanvas.getContext("2d", { willReadFrequently: true });
+  const playerContext = playerCanvas.getContext("2d", { willReadFrequently: true });
+  referenceContext.fillStyle = "#fff";
+  referenceContext.fillRect(0, 0, width, height);
+  referenceContext.drawImage(referenceImage, 0, 0, width, height);
+  URL.revokeObjectURL(objectUrl);
+  // Preserve the canvas aspect ratio while fitting it into the reference frame.
+  const scale = Math.min(width / canvas.width, height / canvas.height);
+  const drawWidth = canvas.width * scale, drawHeight = canvas.height * scale;
+  playerContext.drawImage(canvas, (width - drawWidth) / 2, (height - drawHeight) / 2, drawWidth, drawHeight);
+  const refPixels = referenceContext.getImageData(0, 0, width, height).data;
+  const playerPixels = playerContext.getImageData(0, 0, width, height).data;
+  const refMask = new Uint8Array(width * height), playerMask = new Uint8Array(width * height);
+  for (let i = 0; i < refMask.length; i++) {
+    const p = i * 4;
+    refMask[i] = refPixels[p] < 210 || refPixels[p + 1] < 210 || refPixels[p + 2] < 210 ? 1 : 0;
+    playerMask[i] = playerPixels[p + 3] > 24 ? 1 : 0;
+  }
+  const expand = (mask) => {
+    const output = new Uint8Array(mask.length);
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+      if (!mask[y * width + x]) continue;
+      for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+        if (dx * dx + dy * dy > 9) continue;
+        const nx = x + dx, ny = y + dy;
+        if (nx >= 0 && nx < width && ny >= 0 && ny < height) output[ny * width + nx] = 1;
+      }
+    }
+    return output;
+  };
+  const nearReference = expand(refMask), nearPlayer = expand(playerMask);
+  let matchedPlayer = 0, matchedReference = 0, playerCount = 0, referenceCount = 0;
+  for (let i = 0; i < refMask.length; i++) {
+    if (playerMask[i]) { playerCount++; if (nearReference[i]) matchedPlayer++; }
+    if (refMask[i]) { referenceCount++; if (nearPlayer[i]) matchedReference++; }
+  }
+  if (!playerCount || !referenceCount) return 0;
+  const precision = matchedPlayer / playerCount;
+  const recall = matchedReference / referenceCount;
+  const f1 = 2 * precision * recall / (precision + recall || 1);
+  const coveragePenalty = Math.min(1, referenceCount / Math.max(referenceCount, playerCount) * 1.1);
+  return Math.round(Math.max(0, Math.min(100, f1 * coveragePenalty * 100)));
+}
+
+async function submitChallenge(automatic = false) {
+  if (!activeChallenge || challenge.submitted || challenge.completed) return;
+  challenge.submitted = true;
+  pauseChallengeClock();
+  finishPointerStroke();
+  finishAirStroke();
+  drawing.finishStroke();
+  challengeSubmit.disabled = true;
+  let accuracy = 0;
+  try { accuracy = await calculateDrawingAccuracy(challenge.prompts[challenge.index]); }
+  catch (error) {
+    console.error("Drawing accuracy evaluation failed", error);
+    showToast("Drawing evaluation failed. This round receives 0 points.");
+  }
+  challenge.score += accuracy;
+  challenge.roundScores ||= [];
+  challenge.roundScores.push({ challenge: challenge.prompts[challenge.index].label, accuracy });
+  showToast(`${automatic ? "Time is up. " : ""}Drawing accuracy: ${accuracy}/100.`);
+  setTimeout(() => {
     drawing.clear();
-    if(challenge.index<challenge.prompts.length-1){challenge.index+=1;challenge.submitted=false;updateChallengeDisplay();startChallengeClock();}
-    else completeChallengeSession();
-  },450);
+    if (challenge.index < challenge.prompts.length - 1) {
+      challenge.index++;
+      challenge.submitted = false;
+      updateChallengeDisplay();
+      startChallengeClock();
+    } else completeChallengeSession();
+  }, 450);
 }
 function completeChallengeSession() {
   pauseChallengeClock(); challenge.completed=true; challenge.running=false; challengePanel.hidden=true; challengeReference.hidden=true; challengeSubmit.hidden=true;
   const boards=readLeaderboards();
-  boards[challenge.difficulty].push({name:challenge.player,score:challenge.score,createdAt:Date.now()});
+  boards[challenge.difficulty].push({name:challenge.player,score:challenge.score,roundScores:challenge.roundScores||[],createdAt:Date.now()});
   boards[challenge.difficulty].sort((a,b)=>b.score-a.score||a.createdAt-b.createdAt);
   writeLeaderboards(boards); renderLeaderboard(challenge.difficulty);
   byId("challenge-result-title").textContent=`Challenge complete, ${challenge.player}.`;
